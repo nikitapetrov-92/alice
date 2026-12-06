@@ -105,7 +105,21 @@ export default async function handler(req, res) {
       "Не получилось сформировать ответ.";
 
     return res.status(200).json(reply(req, answer.slice(0, 1000)));
-  .json(reply(req, "Ошибка: " + (error.cause?/code || error.message)));
+  } catch (error) {
+
+    console.error(error);
+
+
+
+    return res
+
+      .status(200)
+
+      .json(reply(req, "Ошибка: " + (error.cause?.code || error.message)));
+
+  }
+
+}
     console.error(error);
 
     return res
