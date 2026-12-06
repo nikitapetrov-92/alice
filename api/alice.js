@@ -1,31 +1,15 @@
 let cachedToken = null;
-
 let tokenExpires = 0;
-
-
-
 function reply(req, text) {
-
   return {
-
     version: req.body?.version || "1.0",
-
     session: req.body?.session,
-
     response: {
-
       text,
-
       end_session: false
-
     }
-
   };
-
 }
-
-
-
 async function getGigaToken() {
 
   if (cachedToken && Date.now() < tokenExpires) {
@@ -130,7 +114,7 @@ export default async function handler(req, res) {
 
     const aiResponse = await fetch(
 
-      "https://api.giga.chat/v1/chat/completions",
+      "https://gigachat.devices.sberbank.ru/api/v1/chat/completions",
 
       {
 
