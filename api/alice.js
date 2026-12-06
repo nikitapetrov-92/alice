@@ -1,15 +1,27 @@
 let cachedToken = null;
 let tokenExpires = 0;
 
+function reply(req, text) {
+  return {
+    version: req.body?.version || "1.0",
+    session: req.body?.session,
+    response: {
+      text,
+      end_session: false
+    }
+  };
+}
+
 async function getGigaToken() {
   if (cachedToken && Date.now() < tokenExpires) {
     return cachedToken;
   }
 
   const response = await fetch(
-    "https://api.giga.chat/api/v2/oauth",
+    "https://ngw.devices.sberbank.ru:9443/api/v2/oauth",
     {
       method: "POST",
+      signal: AbortSignal.timeout(2000),
       headers: {
         "Authorization": `Basic ${process.env.GIGACHAT_KEY}`,
         "RqUID": crypto.randomUUID(),
@@ -21,7 +33,7 @@ async function getGigaToken() {
   );
 
   if (!response.ok) {
-    throw new Error("Ошибка авторизации GigaChat");
+    throw new Error("Ошибка авторизации GigaChat: " + response.status);
   }
 
   const data = await response.json();
@@ -34,7 +46,7 @@ async function getGigaToken() {
 
 export default async function handler(req, res) {
   if (req.method !== "POST") {
-    return res.status(405).json({ error: "Method not allowed" });
+    return res.status(200).send("ok");
   }
 
   try {
@@ -44,13 +56,9 @@ export default async function handler(req, res) {
       "";
 
     if (!command.trim()) {
-      return res.status(200).json({
-        version: "1.0",
-        response: {
-          text: "Слушаю тебя. Что хочешь узнать?",
-          end_session: false
-        }
-      });
+      return res
+        .status(200)
+        .json(reply(req, "Слушаю тебя. Что хочешь узнать?"));
     }
 
     const token = await getGigaToken();
@@ -59,6 +67,7 @@ export default async function handler(req, res) {
       "https://api.giga.chat/v1/chat/completions",
       {
         method: "POST",
+        signal: AbortSignal.timeout(2500),
         headers: {
           "Authorization": `Bearer ${token}`,
           "Content-Type": "application/json"
@@ -86,7 +95,7 @@ export default async function handler(req, res) {
     );
 
     if (!aiResponse.ok) {
-      throw new Error("Ошибка генерации GigaChat");
+      throw new Error("Ошибка генерации GigaChat: " + aiResponse.status);
     }
 
     const data = await aiResponse.json();
@@ -95,27 +104,12 @@ export default async function handler(req, res) {
       data.choices?.[0]?.message?.content ||
       "Не получилось сформировать ответ.";
 
-    const text = answer.slice(0, 1000);
-
-    return res.status(200).json({
-      version: "1.0",
-      response: {
-        text,
-        end_session: false
-      }
-    });
-
+    return res.status(200).json(reply(req, answer.slice(0, 1000)));
   } catch (error) {
     console.error(error);
 
-    return res.status(200).json({
-      version: "1.0",
-      response: {
-        text: "Сейчас не получается получить ответ. Попробуй ещё раз.",
-        end_session: false
-      }
-    });
+    return res
+      .status(200)
+      .json(reply(req, "Сейчас не получается получить ответ. Попробуй ещё раз."));
   }
 }
-
-
